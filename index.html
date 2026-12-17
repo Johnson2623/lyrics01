@@ -1,0 +1,1463 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Suno AI 歌詞與曲風組裝器（節拍器＋秒數估算版）</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #273549;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-dark: #0284c7;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --radius: 12px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 1.25rem;
+      letter-spacing: 0.02em;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .song-bar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 10px 12px;
+      margin-bottom: 16px;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .song-bar-label {
+      font-size: 0.85rem;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .song-select-wrap {
+      flex: 1;
+      min-width: 180px;
+    }
+
+    .song-tabs {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      width: 100%;
+    }
+
+    .song-tab {
+      background: var(--bg);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-size: 0.8rem;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+
+    .song-tab:hover {
+      border-color: var(--accent);
+      color: var(--text);
+    }
+
+    .song-tab.active {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: var(--accent);
+      color: #e0f2fe;
+      font-weight: 600;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+
+    @media (min-width: 900px) {
+      .grid {
+        grid-template-columns: 1.15fr 0.85fr;
+        align-items: start;
+      }
+      .sticky-panel {
+        position: sticky;
+        top: 16px;
+      }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+
+    .card h2 {
+      margin: 0 0 10px 0;
+      font-size: 1rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .field-label {
+      display: block;
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    input[type="text"], select, textarea {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 10px;
+      font-size: 0.92rem;
+      font-family: inherit;
+    }
+
+    input[type="text"]:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 88px;
+      line-height: 1.6;
+    }
+
+    .slot-group {
+      margin-bottom: 12px;
+    }
+
+    .preset-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .preset-btn {
+      background: var(--bg);
+      color: #e2e8f0;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .preset-btn:hover {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.12);
+    }
+
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .chip {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      user-select: none;
+    }
+
+    .chip:hover { border-color: var(--accent); }
+    .chip.active {
+      background: rgba(56, 189, 248, 0.2);
+      border-color: var(--accent);
+      color: #e0f2fe;
+      font-weight: 600;
+    }
+
+    .metronome-bar {
+      margin-top: 10px;
+      padding: 10px 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .metronome-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .metro-bpm {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--accent);
+      min-width: 68px;
+    }
+
+    .beat-dots {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .beat-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      transition: transform 0.08s ease, background 0.08s ease;
+    }
+
+    .beat-dot.active {
+      background: var(--accent);
+      border-color: #bae6fd;
+      transform: scale(1.28);
+    }
+
+    .beat-dot.accent.active {
+      background: var(--warn);
+      border-color: #fef08a;
+    }
+
+    .btn {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: background 0.15s;
+      white-space: nowrap;
+    }
+
+    .btn:hover { background: #334155; }
+    .btn-primary {
+      background: var(--accent-dark);
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+    .btn-primary:hover { background: #0369a1; }
+    .btn-danger {
+      color: #fecaca;
+      border-color: rgba(239, 68, 68, 0.4);
+    }
+    .btn-sm {
+      padding: 5px 9px;
+      font-size: 0.78rem;
+    }
+
+    .section-item {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      margin-bottom: 10px;
+    }
+
+    .section-top {
+      display: grid;
+      grid-template-columns: 120px 1fr auto;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .section-actions {
+      display: flex;
+      gap: 4px;
+    }
+
+    .section-insight {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--border);
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .line-stats {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .end-rhyme-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .end-rhyme-label {
+      color: var(--muted);
+      font-size: 0.75rem;
+    }
+
+    .rhyme-chip {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: #e2e8f0;
+      border-radius: 6px;
+      padding: 2px 7px;
+      font-size: 0.75rem;
+    }
+
+    .rhyme-chip.cadence-short {
+      border-color: rgba(56, 189, 248, 0.45);
+      color: #bae6fd;
+    }
+
+    .rhyme-chip.cadence-ok {
+      border-color: rgba(34, 197, 94, 0.45);
+      color: #bbf7d0;
+    }
+
+    .rhyme-chip.cadence-long {
+      border-color: rgba(245, 158, 11, 0.7);
+      color: #fde68a;
+      background: rgba(245, 158, 11, 0.1);
+    }
+
+    .stat-warn { color: var(--warn); font-weight: 600; }
+    .stat-ok { color: var(--ok); font-weight: 600; }
+    .stat-info { color: var(--accent); }
+
+    .preview-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.84rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 260px;
+      overflow-y: auto;
+      margin-bottom: 10px;
+    }
+
+    .preview-box.lyrics {
+      max-height: 420px;
+    }
+
+    .meta-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    .row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0f766e;
+      color: #fff;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+      z-index: 999;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>🎵 Suno AI 歌詞與曲風組裝器</h1>
+      <div class="header-actions">
+        <button class="btn" onclick="createNewSong(true)">＋ 新增範例歌</button>
+        <button class="btn" onclick="createNewSong(false)">＋ 空白新歌</button>
+        <button class="btn" onclick="exportCurrentSongTxt()">📄 下載 TXT</button>
+        <button class="btn" onclick="exportAllSongsJson()">⬇ 匯出 JSON</button>
+        <button class="btn" onclick="triggerImportJson()">⬆ 匯入 JSON</button>
+        <button class="btn btn-danger" onclick="resetCurrentSong()">重設此歌</button>
+        <input type="file" id="jsonFileInput" accept="application/json,.json" style="display:none;" onchange="handleImportFile(event)" />
+      </div>
+    </header>
+
+    <!-- 多首歌切換列 -->
+    <div class="song-bar">
+      <span class="song-bar-label">歌單切換：</span>
+      <div class="song-select-wrap">
+        <select id="songSelect" onchange="switchSong(this.value)"></select>
+      </div>
+      <button class="btn btn-sm" onclick="duplicateCurrentSong()">複製此歌</button>
+      <button class="btn btn-sm btn-danger" onclick="deleteCurrentSong()">刪除</button>
+      <div class="song-tabs" id="songTabs"></div>
+    </div>
+
+    <div class="grid">
+      <!-- 左側：編輯區 -->
+      <div>
+        <div class="card">
+          <h2>1. 歌曲基本資訊與 Style 設定</h2>
+          <div class="slot-group">
+            <label class="field-label" for="songTitle">歌曲標題</label>
+            <input type="text" id="songTitle" placeholder="例如：未寄出的明信片" oninput="onTitleInput(this.value)" />
+          </div>
+
+          <!-- 常用曲風快速預設組合 -->
+          <div class="slot-group">
+            <div class="field-label">一鍵套用常用曲風預設組合（點選後會套用該組標籤與 BPM）</div>
+            <div class="preset-row" id="presetButtons"></div>
+          </div>
+
+          <div id="styleSlots"></div>
+
+          <div class="row-2" style="margin-top:10px;">
+            <div>
+              <label class="field-label" for="customStyle">自訂補充標籤（英文逗號分隔）</label>
+              <input type="text" id="customStyle" placeholder="例如：Warm Analog Mix, Live Feel" oninput="saveAndRender()" />
+            </div>
+            <div>
+              <label class="field-label" for="tempoInput">速度 / BPM</label>
+              <input type="text" id="tempoInput" placeholder="例如：Slow Tempo, 74 BPM" oninput="onTempoInput()" />
+            </div>
+          </div>
+
+          <!-- 簡易節拍器 -->
+          <div class="metronome-bar">
+            <div class="metronome-left">
+              <span class="field-label" style="margin:0;">簡易節拍器 (4/4)：</span>
+              <span class="metro-bpm" id="metroBpmDisplay">74 BPM</span>
+              <button type="button" class="btn btn-sm" onclick="adjustBpm(-5)">－5</button>
+              <button type="button" class="btn btn-sm" onclick="adjustBpm(5)">＋5</button>
+              <button type="button" class="btn btn-primary btn-sm" id="metroToggleBtn" onclick="toggleMetronome()">▶ 開始打拍</button>
+            </div>
+            <div class="beat-dots" id="beatDots">
+              <span class="beat-dot accent"></span>
+              <span class="beat-dot"></span>
+              <span class="beat-dot"></span>
+              <span class="beat-dot"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>
+            <span>2. 歌詞段落編輯</span>
+            <button class="btn btn-primary btn-sm" onclick="addSection('Verse')">＋ 新增段落</button>
+          </h2>
+          <div id="sectionsContainer"></div>
+          <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;">
+            <button class="btn btn-sm" onclick="addSection('Intro')">+ Intro</button>
+            <button class="btn btn-sm" onclick="addSection('Verse')">+ Verse</button>
+            <button class="btn btn-sm" onclick="addSection('Pre-Chorus')">+ Pre-Chorus</button>
+            <button class="btn btn-sm" onclick="addSection('Chorus')">+ Chorus</button>
+            <button class="btn btn-sm" onclick="addSection('Bridge')">+ Bridge</button>
+            <button class="btn btn-sm" onclick="addSection('Outro')">+ Outro</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右側：即時預覽與一鍵複製 -->
+      <div class="sticky-panel">
+        <div class="card">
+          <h2>
+            <span>Style of Music 預覽</span>
+            <button class="btn btn-primary btn-sm" onclick="copyText('style')">一鍵複製 Style</button>
+          </h2>
+          <div class="meta-bar">
+            <span>貼入 Suno Custom Mode 的 Style 欄位</span>
+            <span id="styleLen">0 字元</span>
+          </div>
+          <div class="preview-box" id="stylePreview"></div>
+        </div>
+
+        <div class="card">
+          <h2>
+            <span>Lyrics 預覽</span>
+            <button class="btn btn-primary btn-sm" onclick="copyText('lyrics')">一鍵複製 Lyrics</button>
+          </h2>
+          <div class="meta-bar">
+            <span>自動附加 [段落 - 提示] 與空行</span>
+            <span id="lintSummary"></span>
+          </div>
+          <div class="preview-box lyrics" id="lyricsPreview"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast">已複製到剪貼簿</div>
+
+  <script>
+    const STORAGE_KEY = 'suno_lyric_builder_v2';
+    const LEGACY_KEY = 'suno_lyric_builder_v1';
+
+    const STYLE_PRESETS = [
+      {
+        id: 'taiwanese_ballad',
+        label: '台語抒情',
+        genres: ['Taiwanese Ballad', 'Ballad'],
+        moods: ['Bittersweet', 'Nostalgic'],
+        instruments: ['Acoustic Guitar', 'Moon Lute', 'Strings'],
+        vocals: ['Storytelling Vocals'],
+        tempo: 'Slow Tempo, 68 BPM',
+        customStyle: ''
+      },
+      {
+        id: 'city_pop',
+        label: '城市流行',
+        genres: ['City Pop', 'R&B'],
+        moods: ['Nostalgic', 'Laid-back'],
+        instruments: ['Warm Piano', 'Electric Guitar', 'Groovy Bass', 'Analog Synth'],
+        vocals: ['Soft Female Vocals', 'Breathy'],
+        tempo: 'Mid-tempo, 98 BPM',
+        customStyle: ''
+      },
+      {
+        id: 'neoclassical_symphonic',
+        label: '跨界交響',
+        genres: ['Neoclassical Crossover', 'Symphonic Pop'],
+        moods: ['Dramatic', 'Grand'],
+        instruments: ['Solo Violin', 'Cello', 'Orchestra', 'Warm Piano'],
+        vocals: ['Clear & Soaring', 'Emotional Belting'],
+        tempo: 'Mid-tempo, 84 BPM',
+        customStyle: ''
+      },
+      {
+        id: 'taiwanese_rock',
+        label: '台語搖滾',
+        genres: ['Taiwanese Rock', 'Pop Rock'],
+        moods: ['Uplifting', 'Anthemic'],
+        instruments: ['Electric Guitar', 'Groovy Bass', 'Full Band'],
+        vocals: ['Raspy', 'Emotional Belting'],
+        tempo: 'Upbeat Tempo, 124 BPM',
+        customStyle: ''
+      },
+      {
+        id: 'mandopop_deep_ballad',
+        label: '華語深度抒情',
+        genres: ['Mandopop', 'Ballad'],
+        moods: ['Melancholic', 'Introspective'],
+        instruments: ['Warm Piano', 'Cello'],
+        vocals: ['Soft Male Vocals', 'Breathy'],
+        tempo: 'Slow Tempo, 72 BPM',
+        customStyle: ''
+      },
+      {
+        id: 'retro_electropop',
+        label: '復古電音流行',
+        genres: ['Electropop', 'Synthwave'],
+        moods: ['Dreamy', 'Feel-good'],
+        instruments: ['Analog Synth', 'Electronic Drums & Synth Bass'],
+        vocals: ['Clear & Soaring', 'Playful Vocals'],
+        tempo: 'Mid-tempo, 112 BPM',
+        customStyle: ''
+      }
+    ];
+
+    const STYLE_OPTIONS = [
+      {
+        key: 'genres',
+        label: '核心曲風 (Genres · 流行 / 台語 / 跨界)',
+        items: [
+          ['華語流行', 'Mandopop'],
+          ['華語搖滾', 'Mandopop Rock'],
+          ['抒情', 'Ballad'],
+          ['流行搖滾', 'Pop Rock'],
+          ['電音流行', 'Electropop'],
+          ['獨立流行', 'Indie Pop'],
+          ['城市流行', 'City Pop'],
+          ['R&B', 'R&B'],
+          ['復古合成器', 'Synthwave'],
+          ['民謠', 'Acoustic Folk'],
+          ['K-Pop', 'K-Pop'],
+          ['台語搖滾', 'Taiwanese Rock'],
+          ['台語抒情', 'Taiwanese Ballad'],
+          ['台語民謠', 'Taiwanese Folk'],
+          ['台語電音', 'Taiwanese Electronic'],
+          ['新古典跨界', 'Neoclassical Crossover'],
+          ['交響流行', 'Symphonic Pop']
+        ]
+      },
+      {
+        key: 'moods',
+        label: '情緒氛圍 (Moods)',
+        items: [
+          ['憂鬱孤獨', 'Melancholic'],
+          ['親密溫柔', 'Intimate'],
+          ['苦澀遺憾', 'Bittersweet'],
+          ['沉思內省', 'Introspective'],
+          ['戲劇張力', 'Dramatic'],
+          ['熱血勵志', 'Uplifting'],
+          ['史詩感', 'Anthemic'],
+          ['遼闊壯麗', 'Grand'],
+          ['壓抑張力', 'Tense'],
+          ['懷舊溫暖', 'Nostalgic'],
+          ['夢幻空靈', 'Dreamy'],
+          ['神秘奇幻', 'Mystical'],
+          ['慵懶自在', 'Laid-back'],
+          ['輕鬆愉悅', 'Feel-good']
+        ]
+      },
+      {
+        key: 'instruments',
+        label: '主奏樂器 (Instruments · 流行 / 台語 / 跨界)',
+        items: [
+          ['溫暖鋼琴', 'Warm Piano'],
+          ['原聲吉他', 'Acoustic Guitar'],
+          ['木吉他指彈', 'Fingerstyle Guitar'],
+          ['弦樂組', 'Strings'],
+          ['小提琴獨奏', 'Solo Violin'],
+          ['大提琴', 'Cello'],
+          ['管弦樂團', 'Orchestra'],
+          ['電吉他', 'Electric Guitar'],
+          ['貝斯律動', 'Groovy Bass'],
+          ['復古合成器', 'Analog Synth'],
+          ['電子鼓與合成貝斯', 'Electronic Drums & Synth Bass'],
+          ['柔和小鼓', 'Subtle Drums'],
+          ['全樂團', 'Full Band'],
+          ['月琴', 'Moon Lute'],
+          ['琵琶與傳統彈撥', 'Pipa & Plucked Strings']
+        ]
+      },
+      {
+        key: 'vocals',
+        label: '人聲特質 (Vocals)',
+        items: [
+          ['溫柔女聲', 'Soft Female Vocals'],
+          ['溫柔男聲', 'Soft Male Vocals'],
+          ['敘事口吻', 'Storytelling Vocals'],
+          ['清亮穿透', 'Clear & Soaring'],
+          ['深情低沉', 'Deep & Soulful'],
+          ['氣音', 'Breathy'],
+          ['沙啞嗓音', 'Raspy'],
+          ['情感爆發', 'Emotional Belting'],
+          ['假音轉音', 'Falsetto & Runs'],
+          ['耳語呢喃', 'Whispered'],
+          ['輕快俏皮', 'Playful Vocals'],
+          ['合唱團', 'Group Choir']
+        ]
+      }
+    ];
+
+    const SECTION_TYPES = [
+      'Intro', 'Verse 1', 'Verse 2', 'Pre-Chorus', 'Chorus',
+      'Post-Chorus', 'Bridge', 'Instrumental Interlude',
+      'Guitar Solo', 'Final Chorus', 'Outro'
+    ];
+
+    function makeDemoSong(id = 'song_1') {
+      return {
+        id,
+        title: '未寄出的明信片',
+        genres: ['Mandopop', 'Ballad'],
+        moods: ['Melancholic', 'Intimate'],
+        instruments: ['Warm Piano', 'Cello', 'Subtle Drums'],
+        vocals: ['Soft Female Vocals', 'Breathy'],
+        customStyle: '',
+        tempo: 'Slow Tempo, 74 BPM',
+        sections: [
+          { id: 's1', type: 'Intro', cue: 'Solo Piano, Slow', lines: '' },
+          { id: 's2', type: 'Verse 1', cue: 'Soft, Narrative', lines: '街燈把影子拉得很長\n我又走到那間打烊的書店\n玻璃上還留著去年的霧氣' },
+          { id: 's3', type: 'Pre-Chorus', cue: 'Building tension, Strings enter', lines: '有些話沒說出口\n就在時間裡慢慢變冷' },
+          { id: 's4', type: 'Chorus', cue: 'Emotional, Full strings enter', lines: '原來最遠的距離不是離別\n而是你就在身旁 (卻不再問)\n我把想說的話折成紙船\n漂向沒有回音的海岸' },
+          { id: 's5', type: 'Outro', cue: 'Fade Out, Piano only', lines: '' }
+        ]
+      };
+    }
+
+    function makeBlankSong(id, title = '未命名歌曲') {
+      return {
+        id,
+        title,
+        genres: [],
+        moods: [],
+        instruments: [],
+        vocals: [],
+        customStyle: '',
+        tempo: '',
+        sections: [
+          { id: 's_' + Date.now() + '_1', type: 'Verse 1', cue: '', lines: '' },
+          { id: 's_' + Date.now() + '_2', type: 'Chorus', cue: '', lines: '' }
+        ]
+      };
+    }
+
+    function normalizeSong(rawSong, fallbackId, fallbackTitle = '未命名歌曲') {
+      const base = makeBlankSong(fallbackId, fallbackTitle);
+      const src = (rawSong && typeof rawSong === 'object') ? rawSong : {};
+      const sections = Array.isArray(src.sections) && src.sections.length > 0
+        ? src.sections.map((sec, i) => ({
+            id: (sec && sec.id) ? String(sec.id) : `sec_${Date.now()}_${i}`,
+            type: (sec && typeof sec.type === 'string' && sec.type.trim()) ? sec.type.trim() : 'Verse 1',
+            cue: (sec && typeof sec.cue === 'string') ? sec.cue : '',
+            lines: (sec && typeof sec.lines === 'string') ? sec.lines : ''
+          }))
+        : base.sections;
+
+      return {
+        id: (src.id && String(src.id).trim()) ? String(src.id).trim() : fallbackId,
+        title: typeof src.title === 'string' ? src.title : fallbackTitle,
+        genres: Array.isArray(src.genres) ? src.genres.map(String) : [],
+        moods: Array.isArray(src.moods) ? src.moods.map(String) : [],
+        instruments: Array.isArray(src.instruments) ? src.instruments.map(String) : [],
+        vocals: Array.isArray(src.vocals) ? src.vocals.map(String) : [],
+        customStyle: typeof src.customStyle === 'string' ? src.customStyle : '',
+        tempo: typeof src.tempo === 'string' ? src.tempo : '',
+        sections
+      };
+    }
+
+    function loadAppState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed.songs) && parsed.songs.length > 0) {
+            const normalizedSongs = parsed.songs.map((s, idx) =>
+              normalizeSong(s, `song_${idx + 1}`, `未命名歌曲 ${idx + 1}`)
+            );
+            const exists = normalizedSongs.some(s => s.id === parsed.activeSongId);
+            return {
+              activeSongId: exists ? parsed.activeSongId : normalizedSongs[0].id,
+              songs: normalizedSongs
+            };
+          }
+        }
+        const legacyRaw = localStorage.getItem(LEGACY_KEY);
+        if (legacyRaw) {
+          const legacySong = JSON.parse(legacyRaw);
+          const id = 'song_' + Date.now();
+          return {
+            activeSongId: id,
+            songs: [normalizeSong({ ...makeDemoSong(id), ...legacySong, id }, id)]
+          };
+        }
+      } catch (e) {}
+
+      const firstId = 'song_1';
+      return {
+        activeSongId: firstId,
+        songs: [makeDemoSong(firstId)]
+      };
+    }
+
+    let appState = loadAppState();
+
+    // === 節拍器狀態與函式 ===
+    let audioCtx = null;
+    let metroTimer = null;
+    let metroPlaying = false;
+    let metroBeat = 0;
+
+    function getParsedBpm(tempoStr = (getCurrentSong().tempo || '')) {
+      const m = String(tempoStr).match(/(\d{2,3})/);
+      if (m) {
+        const val = parseInt(m[1], 10);
+        if (val >= 40 && val <= 220) return val;
+      }
+      return 80;
+    }
+
+    function updateMetroDisplay() {
+      const bpm = getParsedBpm();
+      const el = document.getElementById('metroBpmDisplay');
+      if (el) el.textContent = `${bpm} BPM`;
+    }
+
+    function onTempoInput() {
+      saveAndRender();
+      updateMetroDisplay();
+      renderSections();
+      if (metroPlaying) {
+        restartMetronomeInterval();
+      }
+    }
+
+    function adjustBpm(delta) {
+      const song = getCurrentSong();
+      const current = getParsedBpm(song.tempo);
+      const next = Math.min(220, Math.max(40, current + delta));
+      if (song.tempo && /\d{2,3}/.test(song.tempo)) {
+        song.tempo = song.tempo.replace(/\d{2,3}/, String(next));
+      } else {
+        song.tempo = `${next} BPM`;
+      }
+      document.getElementById('tempoInput').value = song.tempo;
+      onTempoInput();
+    }
+
+    function playClick(isAccent) {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return;
+        audioCtx = new AudioContextClass();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(isAccent ? 1050 : 720, audioCtx.currentTime);
+      gain.gain.setValueAtTime(isAccent ? 0.25 : 0.14, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.06);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.065);
+    }
+
+    function tickMetronome() {
+      const dots = document.querySelectorAll('#beatDots .beat-dot');
+      dots.forEach((d, idx) => d.classList.toggle('active', idx === metroBeat));
+      playClick(metroBeat === 0);
+      metroBeat = (metroBeat + 1) % 4;
+    }
+
+    function restartMetronomeInterval() {
+      if (metroTimer) clearInterval(metroTimer);
+      const bpm = getParsedBpm();
+      const intervalMs = (60 / bpm) * 1000;
+      metroTimer = setInterval(tickMetronome, intervalMs);
+    }
+
+    function toggleMetronome() {
+      const btn = document.getElementById('metroToggleBtn');
+      if (metroPlaying) {
+        metroPlaying = false;
+        clearInterval(metroTimer);
+        metroTimer = null;
+        metroBeat = 0;
+        document.querySelectorAll('#beatDots .beat-dot').forEach(d => d.classList.remove('active'));
+        btn.textContent = '▶ 開始打拍';
+      } else {
+        metroPlaying = true;
+        metroBeat = 0;
+        tickMetronome();
+        restartMetronomeInterval();
+        btn.textContent = '■ 停止';
+      }
+    }
+
+    function getCurrentSong() {
+      return appState.songs.find(s => s.id === appState.activeSongId) || appState.songs[0];
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+    }
+
+    function sanitizeFileName(name) {
+      const cleaned = (name || '')
+        .trim()
+        .replace(/[\\/:*?"<>|]+/g, '_')
+        .replace(/\s+/g, '-');
+      return cleaned || 'untitled-song';
+    }
+
+    function estimateLineSeconds(charCount, bpm = getParsedBpm()) {
+      if (charCount <= 0) return 0;
+      const secondsPerBeat = 60 / bpm;
+      const rawSec = charCount * 0.5 * secondsPerBeat;
+      return Math.max(0.8, rawSec);
+    }
+
+    function buildSongTxtReport(song = getCurrentSong()) {
+      const title = (song.title || '').trim() || '未命名歌曲';
+      const styleStr = buildStyleString(song);
+      const lyricsStr = buildLyricsString(song);
+      const bpm = getParsedBpm(song.tempo);
+      const nowStr = new Date().toLocaleString('zh-Hant', { hour12: false });
+
+      const sectionNotes = (song.sections || []).map((sec, idx) => {
+        const header = `[${idx + 1}] ${sec.type}${sec.cue && sec.cue.trim() ? ` - ${sec.cue.trim()}` : ''}`;
+        const lines = (sec.lines || '').split('\n').filter(l => l.trim().length > 0);
+        if (lines.length === 0) {
+          return `${header}\n  （純演奏 / 空白段落）`;
+        }
+        let secTotalSec = 0;
+        const analyzed = lines.map((line, i) => {
+          const info = analyzeLine(line, bpm);
+          secTotalSec += info.estSec;
+          return `  第${i + 1}句：尾字「${info.endChar}」｜${info.charCount} 字（${info.cadenceHint}）｜約 ~${info.estSec.toFixed(1)}s`;
+        });
+        const avg = (lines.reduce((acc, l) => acc + analyzeLine(l, bpm).charCount, 0) / lines.length).toFixed(1);
+        return `${header}（共 ${lines.length} 句，平均 ${avg} 字，預估 ~${secTotalSec.toFixed(1)}s）\n${analyzed.join('\n')}`;
+      });
+
+      return [
+        `========================================`,
+        `歌曲名稱：${title}`,
+        `基準速度：${bpm} BPM`,
+        `匯出時間：${nowStr}`,
+        `========================================`,
+        ``,
+        `【Style of Music（曲風設定）】`,
+        `字元數：${styleStr.length} 字元`,
+        styleStr || '（尚未選取任何風格標籤）',
+        ``,
+        `設定明細：`,
+        `- 核心曲風：${(song.genres || []).join(', ') || '無'}`,
+        `- 情緒氛圍：${(song.moods || []).join(', ') || '無'}`,
+        `- 主奏樂器：${(song.instruments || []).join(', ') || '無'}`,
+        `- 人聲特質：${(song.vocals || []).join(', ') || '無'}`,
+        `- 速度 / BPM：${(song.tempo || '').trim() || '無'}`,
+        `- 自訂補充：${(song.customStyle || '').trim() || '無'}`,
+        ``,
+        `========================================`,
+        `【Lyrics（Suno 格式化歌詞）】`,
+        `========================================`,
+        lyricsStr || '（尚未新增任何段落）',
+        ``,
+        `========================================`,
+        `【逐段尾字、字數節奏與預估秒數備忘】`,
+        `========================================`,
+        sectionNotes.join('\n\n')
+      ].join('\n');
+    }
+
+    function exportCurrentSongTxt() {
+      const song = getCurrentSong();
+      const txtContent = buildSongTxtReport(song);
+      const blob = new Blob([txtContent], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const dateStr = new Date().toISOString().slice(0, 10);
+      const safeTitle = sanitizeFileName(song.title);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${safeTitle}-suno-${dateStr}.txt`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast(`已下載「${(song.title || '').trim() || '未命名歌曲'}」TXT 檔`);
+    }
+
+    function exportAllSongsJson() {
+      const payload = {
+        app: 'suno-lyric-builder',
+        version: 2,
+        exportedAt: new Date().toISOString(),
+        activeSongId: appState.activeSongId,
+        songs: appState.songs
+      };
+      const jsonStr = JSON.stringify(payload, null, 2);
+      const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const dateStr = new Date().toISOString().slice(0, 10);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `suno-songs-backup-${dateStr}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast(`已匯出 ${appState.songs.length} 首歌曲 JSON`);
+    }
+
+    function triggerImportJson() {
+      const input = document.getElementById('jsonFileInput');
+      input.value = '';
+      input.click();
+    }
+
+    function handleImportFile(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || ''));
+          const rawSongs = Array.isArray(parsed)
+            ? parsed
+            : (parsed && Array.isArray(parsed.songs) ? parsed.songs : null);
+
+          if (!rawSongs || rawSongs.length === 0) {
+            return showToast('JSON 內找不到有效的 songs 歌曲清單');
+          }
+
+          const importedSongs = rawSongs.map((s, idx) =>
+            normalizeSong(s, `imp_${Date.now()}_${idx + 1}`, `匯入歌曲 ${idx + 1}`)
+          );
+
+          const mergeMode = confirm(
+            `偵測到 ${importedSongs.length} 首歌曲。\n\n按「確定」＝ 合併至現有歌單（保留原本歌曲）\n按「取消」＝ 完整覆蓋目前歌單`
+          );
+
+          if (mergeMode) {
+            const existingIds = new Set(appState.songs.map(s => s.id));
+            importedSongs.forEach((song, idx) => {
+              if (existingIds.has(song.id)) {
+                song.id = `song_${Date.now()}_${idx}_${Math.floor(Math.random() * 1000)}`;
+              }
+              existingIds.add(song.id);
+              appState.songs.push(song);
+            });
+            appState.activeSongId = importedSongs[0].id;
+            saveState();
+            renderAll();
+            showToast(`已合併匯入 ${importedSongs.length} 首歌曲`);
+          } else {
+            if (!confirm('確定要用匯入檔案完整覆蓋目前所有歌曲嗎？此動作無法復原。')) {
+              return showToast('已取消匯入');
+            }
+            const preferredActive = (!Array.isArray(parsed) && parsed.activeSongId &&
+              importedSongs.some(s => s.id === parsed.activeSongId))
+              ? parsed.activeSongId
+              : importedSongs[0].id;
+
+            appState = {
+              activeSongId: preferredActive,
+              songs: importedSongs
+            };
+            saveState();
+            renderAll();
+            showToast(`已覆蓋匯入 ${importedSongs.length} 首歌曲`);
+          }
+        } catch (err) {
+          showToast('JSON 格式錯誤，無法匯入');
+        }
+      };
+      reader.onerror = () => {
+        showToast('讀取檔案失敗');
+      };
+      reader.readAsText(file, 'utf-8');
+    }
+
+    function renderPresets() {
+      const container = document.getElementById('presetButtons');
+      container.innerHTML = STYLE_PRESETS.map(p =>
+        `<button type="button" class="preset-btn" onclick="applyPreset('${p.id}')">⚡ ${escapeHtml(p.label)}</button>`
+      ).join('');
+    }
+
+    function applyPreset(presetId) {
+      const preset = STYLE_PRESETS.find(p => p.id === presetId);
+      if (!preset) return;
+      const song = getCurrentSong();
+      song.genres = [...preset.genres];
+      song.moods = [...preset.moods];
+      song.instruments = [...preset.instruments];
+      song.vocals = [...preset.vocals];
+      song.tempo = preset.tempo || '';
+      song.customStyle = preset.customStyle || '';
+      syncInputs();
+      renderStyleSlots();
+      updateMetroDisplay();
+      renderSections();
+      saveAndRender();
+      if (metroPlaying) restartMetronomeInterval();
+      showToast(`已套用「${preset.label}」曲風預設`);
+    }
+
+    function renderSongSwitcher() {
+      const select = document.getElementById('songSelect');
+      const tabs = document.getElementById('songTabs');
+      const current = getCurrentSong();
+
+      select.innerHTML = appState.songs.map((song, i) => {
+        const name = (song.title || '').trim() || `未命名歌曲 ${i + 1}`;
+        return `<option value="${escapeAttr(song.id)}" ${song.id === current.id ? 'selected' : ''}>${escapeHtml(name)}</option>`;
+      }).join('');
+
+      tabs.innerHTML = appState.songs.map((song, i) => {
+        const name = (song.title || '').trim() || `未命名歌曲 ${i + 1}`;
+        const active = song.id === current.id ? 'active' : '';
+        return `<button type="button" class="song-tab ${active}" onclick="switchSong('${escapeAttr(song.id)}')">${escapeHtml(name)}</button>`;
+      }).join('');
+    }
+
+    function switchSong(songId) {
+      if (!songId || songId === appState.activeSongId) return;
+      if (!appState.songs.some(s => s.id === songId)) return;
+      appState.activeSongId = songId;
+      saveState();
+      renderAll();
+      if (metroPlaying) restartMetronomeInterval();
+      showToast(`已切換至「${(getCurrentSong().title || '').trim() || '未命名歌曲'}」`);
+    }
+
+    function createNewSong(withDemo) {
+      const newId = 'song_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+      const count = appState.songs.length + 1;
+      const newSong = withDemo
+        ? { ...makeDemoSong(newId), title: `範例歌曲 ${count}` }
+        : makeBlankSong(newId, `新歌曲 ${count}`);
+      appState.songs.push(newSong);
+      appState.activeSongId = newId;
+      saveState();
+      renderAll();
+      showToast('已建立新歌曲');
+    }
+
+    function duplicateCurrentSong() {
+      const current = getCurrentSong();
+      const newId = 'song_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+      const copy = JSON.parse(JSON.stringify(current));
+      copy.id = newId;
+      copy.title = `${(current.title || '未命名歌曲').trim()}（副本）`;
+      appState.songs.push(copy);
+      appState.activeSongId = newId;
+      saveState();
+      renderAll();
+      showToast('已複製目前歌曲');
+    }
+
+    function deleteCurrentSong() {
+      if (appState.songs.length <= 1) {
+        return showToast('至少需要保留一首歌曲');
+      }
+      const current = getCurrentSong();
+      const label = (current.title || '').trim() || '未命名歌曲';
+      if (!confirm(`確定要刪除「${label}」嗎？`)) return;
+
+      appState.songs = appState.songs.filter(s => s.id !== current.id);
+      appState.activeSongId = appState.songs[0].id;
+      saveState();
+      renderAll();
+      showToast(`已刪除「${label}」`);
+    }
+
+    function resetCurrentSong() {
+      const current = getCurrentSong();
+      const label = (current.title || '').trim() || '未命名歌曲';
+      if (!confirm(`確定要清空「${label}」的設定與歌詞嗎？`)) return;
+
+      const idx = appState.songs.findIndex(s => s.id === current.id);
+      appState.songs[idx] = makeBlankSong(current.id, current.title || '');
+      saveState();
+      renderAll();
+      showToast('已清空目前歌曲');
+    }
+
+    function onTitleInput(val) {
+      const song = getCurrentSong();
+      song.title = val;
+      saveState();
+      renderSongSwitcher();
+    }
+
+    function renderStyleSlots() {
+      const song = getCurrentSong();
+      const container = document.getElementById('styleSlots');
+      container.innerHTML = STYLE_OPTIONS.map(group => `
+        <div class="slot-group">
+          <div class="field-label">${group.label}</div>
+          <div class="chip-row">
+            ${group.items.map(([zh, en]) => {
+              const active = (song[group.key] || []).includes(en) ? 'active' : '';
+              return `<button type="button" class="chip ${active}" onclick="toggleTag('${group.key}', '${escapeAttr(en)}')">${escapeHtml(zh)} · ${escapeHtml(en)}</button>`;
+            }).join('')}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function toggleTag(groupKey, value) {
+      const song = getCurrentSong();
+      const arr = song[groupKey] || [];
+      const idx = arr.indexOf(value);
+      if (idx >= 0) arr.splice(idx, 1);
+      else arr.push(value);
+      song[groupKey] = arr;
+      renderStyleSlots();
+      saveAndRender();
+    }
+
+    function analyzeLine(rawLine, bpm = getParsedBpm()) {
+      const trimmed = rawLine.trim();
+      const cleanedEnd = trimmed.replace(/[，。！？、；：…～─—（）()\[\]「」『』.,!?;:'"~\-—\s]+$/g, '');
+      const chars = Array.from(cleanedEnd);
+      const endChar = chars.length > 0 ? chars[chars.length - 1] : '—';
+      const charCount = Array.from(trimmed.replace(/\s+/g, '')).length;
+      const estSec = estimateLineSeconds(charCount, bpm);
+
+      let cadenceClass = 'cadence-ok';
+      let cadenceHint = '適中';
+      if (charCount <= 6) {
+        cadenceClass = 'cadence-short';
+        cadenceHint = '偏短/緊湊';
+      } else if (charCount > 16) {
+        cadenceClass = 'cadence-long';
+        cadenceHint = '偏長·易搶拍';
+      }
+
+      return { endChar, charCount, estSec, cadenceClass, cadenceHint };
+    }
+
+    function renderSectionInsightHtml(linesText) {
+      const lines = (linesText || '').split('\n').filter(l => l.trim().length > 0);
+      if (lines.length === 0) {
+        return `
+          <div class="line-stats">
+            <span>純演奏 / 空白段落（無歌詞句長與尾字）</span>
+          </div>
+        `;
+      }
+
+      const bpm = getParsedBpm();
+      const analyzed = lines.map((line, i) => ({ index: i + 1, ...analyzeLine(line, bpm) }));
+      const longCount = analyzed.filter(a => a.charCount > 16).length;
+      const avgCount = (analyzed.reduce((sum, a) => sum + a.charCount, 0) / analyzed.length).toFixed(1);
+      const totalSec = analyzed.reduce((sum, a) => sum + a.estSec, 0).toFixed(1);
+
+      const summaryHtml = `
+        <div class="line-stats">
+          <span>共 ${lines.length} 句 · 平均 ${avgCount} 字 · 預估約 ~${totalSec}s（以 ${bpm} BPM 估算）</span>
+          ${longCount > 0
+            ? `<span class="stat-warn">⚠ ${longCount} 句超過 16 字（建議斷句或減字）</span>`
+            : `<span class="stat-ok">✓ 字數節奏順暢（皆在 16 字內）</span>`}
+        </div>
+      `;
+
+      const chipsHtml = `
+        <div class="end-rhyme-bar">
+          <span class="end-rhyme-label">每句尾字／字數／估算秒數：</span>
+          ${analyzed.map(a =>
+            `<span class="rhyme-chip ${a.cadenceClass}" title="第 ${a.index} 句：${a.charCount} 字（${a.cadenceHint}），約 ~${a.estSec.toFixed(1)} 秒">第${a.index}句「${escapeHtml(a.endChar)}」· ${a.charCount}字 · ~${a.estSec.toFixed(1)}s</span>`
+          ).join('')}
+        </div>
+      `;
+
+      return summaryHtml + chipsHtml;
+    }
+
+    function renderSections() {
+      const song = getCurrentSong();
+      const container = document.getElementById('sectionsContainer');
+      container.innerHTML = song.sections.map((sec, idx) => `
+        <div class="section-item">
+          <div class="section-top">
+            <select onchange="updateSection(${idx}, 'type', this.value)">
+              ${SECTION_TYPES.map(t => `<option value="${t}" ${sec.type === t ? 'selected' : ''}>${t}</option>`).join('')}
+            </select>
+            <input type="text" placeholder="動態提示 (如 Soft, Piano only)" value="${escapeAttr(sec.cue)}" oninput="updateSection(${idx}, 'cue', this.value)" />
+            <div class="section-actions">
+              <button class="btn btn-sm" title="上移" onclick="moveSection(${idx}, -1)">↑</button>
+              <button class="btn btn-sm" title="下移" onclick="moveSection(${idx}, 1)">↓</button>
+              <button class="btn btn-sm btn-danger" title="刪除" onclick="removeSection(${idx})">✕</button>
+            </div>
+          </div>
+          <textarea placeholder="輸入此段歌詞（每行一句，合聲可用半形括號 (...)）" oninput="updateSection(${idx}, 'lines', this.value)">${escapeHtml(sec.lines)}</textarea>
+          <div class="section-insight">${renderSectionInsightHtml(sec.lines)}</div>
+        </div>
+      `).join('');
+    }
+
+    function addSection(baseType) {
+      const song = getCurrentSong();
+      let type = baseType;
+      if (baseType === 'Verse') {
+        const verseCount = song.sections.filter(s => s.type.startsWith('Verse')).length;
+        type = `Verse ${Math.min(verseCount + 1, 2)}`;
+      }
+      song.sections.push({
+        id: 's_' + Date.now(),
+        type,
+        cue: '',
+        lines: ''
+      });
+      renderSections();
+      saveAndRender();
+    }
+
+    function updateSection(idx, field, val) {
+      const song = getCurrentSong();
+      song.sections[idx][field] = val;
+      if (field === 'lines') {
+        const item = document.querySelectorAll('.section-item')[idx];
+        if (item) {
+          const insightEl = item.querySelector('.section-insight');
+          if (insightEl) insightEl.innerHTML = renderSectionInsightHtml(val);
+        }
+      }
+      saveAndRender();
+    }
+
+    function moveSection(idx, dir) {
+      const song = getCurrentSong();
+      const target = idx + dir;
+      if (target < 0 || target >= song.sections.length) return;
+      const tmp = song.sections[idx];
+      song.sections[idx] = song.sections[target];
+      song.sections[target] = tmp;
+      renderSections();
+      saveAndRender();
+    }
+
+    function removeSection(idx) {
+      const song = getCurrentSong();
+      song.sections.splice(idx, 1);
+      renderSections();
+      saveAndRender();
+    }
+
+    function buildStyleString(song = getCurrentSong()) {
+      const parts = [
+        ...(song.genres || []),
+        ...(song.moods || []),
+        ...(song.instruments || []),
+        ...(song.vocals || [])
+      ];
+      if (song.customStyle && song.customStyle.trim()) {
+        parts.push(...song.customStyle.split(',').map(s => s.trim()).filter(Boolean));
+      }
+      if (song.tempo && song.tempo.trim()) {
+        parts.push(song.tempo.trim());
+      }
+      return parts.join(', ');
+    }
+
+    function buildLyricsString(song = getCurrentSong()) {
+      return song.sections.map(sec => {
+        const tag = sec.cue && sec.cue.trim()
+          ? `[${sec.type} - ${sec.cue.trim()}]`
+          : `[${sec.type}]`;
+        const body = sec.lines.trim();
+        return body ? `${tag}\n${body}` : tag;
+      }).join('\n\n');
+    }
+
+    function saveAndRender() {
+      const song = getCurrentSong();
+      song.title = document.getElementById('songTitle').value;
+      song.customStyle = document.getElementById('customStyle').value;
+      song.tempo = document.getElementById('tempoInput').value;
+      saveState();
+
+      const styleStr = buildStyleString(song);
+      document.getElementById('stylePreview').textContent = styleStr || '（尚未選取任何風格標籤）';
+      const styleLenEl = document.getElementById('styleLen');
+      styleLenEl.textContent = `${styleStr.length} 字元`;
+      styleLenEl.className = styleStr.length > 120 ? 'stat-warn' : '';
+
+      const lyricsStr = buildLyricsString(song);
+      document.getElementById('lyricsPreview').textContent = lyricsStr || '（尚未新增任何段落）';
+
+      const hasOutro = song.sections.some(s => s.type === 'Outro');
+      const lintEl = document.getElementById('lintSummary');
+      lintEl.innerHTML = hasOutro
+        ? `<span class="stat-ok">✓ 已含 Outro 結尾</span>`
+        : `<span class="stat-warn">建議補上 Outro</span>`;
+    }
+
+    function copyText(kind) {
+      const text = kind === 'style' ? buildStyleString() : buildLyricsString();
+      if (!text) return showToast('目前沒有內容可複製');
+      navigator.clipboard.writeText(text).then(() => {
+        showToast(kind === 'style' ? '已複製 Style of Music！' : '已複製 Lyrics！');
+      }).catch(() => {
+        showToast('複製失敗，請手動選取複製');
+      });
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      setTimeout(() => el.classList.remove('show'), 1800);
+    }
+
+    function syncInputs() {
+      const song = getCurrentSong();
+      document.getElementById('songTitle').value = song.title || '';
+      document.getElementById('customStyle').value = song.customStyle || '';
+      document.getElementById('tempoInput').value = song.tempo || '';
+    }
+
+    function renderAll() {
+      renderSongSwitcher();
+      syncInputs();
+      updateMetroDisplay();
+      renderStyleSlots();
+      renderSections();
+      saveAndRender();
+    }
+
+    function escapeHtml(str) {
+      return (str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function escapeAttr(str) {
+      return escapeHtml(str).replace(/"/g, '&quot;');
+    }
+
+    renderPresets();
+    renderAll();
+  </script>
+</body>
+</html>
